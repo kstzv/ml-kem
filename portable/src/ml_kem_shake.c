@@ -16,8 +16,8 @@
 int shake_ctx_get_mem(struct shake_ctx *ctx, u64 *state, size_t size_mem);
 void shake_ctx_init(struct shake_ctx *ctx, const u8 *in, size_t inlen, u8 *out, size_t outlen);
 void shake_ctx_zero(struct shake_ctx *ctx);
-void shake128(struct shake_ctx *ctx);
-void shake256(struct shake_ctx *ctx);
+void ml_kem_shake128(struct shake_ctx *ctx);
+void ml_kem_shake256(struct shake_ctx *ctx);
 
 void shake_absorb(struct shake_ctx *ctx);
 static void shake_finalize(struct shake_ctx *ctx);
@@ -65,7 +65,7 @@ void shake_ctx_zero(struct shake_ctx *ctx)
     ctx->rate = 0;
 }
 
-void shake128(struct shake_ctx *ctx)
+void ml_kem_shake128(struct shake_ctx *ctx)
 {
     ctx->rate = 168;
 
@@ -84,7 +84,7 @@ void shake128(struct shake_ctx *ctx)
     shake_squeeze(ctx);
 }
 
-void shake256(struct shake_ctx *ctx)
+void ml_kem_shake256(struct shake_ctx *ctx)
 {
     ctx->rate = 136;
 

@@ -247,12 +247,12 @@ int ml_kem_encapsulation(struct ml_kem_encaps_ctx *ctx, u8 *msg, u8 *hash_pk, ml
 
 		// Compute H(pk)
 		sha3_ctx_init(&ctx->sha3, ctx->public_key_msg, ctx->public_key_msg_len, first_seed_encaps + ML_KEM_SEED_BYTES);
-		sha3_256(&ctx->sha3);
+		ml_kem_sha3_256(&ctx->sha3);
 	}
 		
 	// Derive (K_bar || r) = SHA3-512(m || H(pk))
     sha3_ctx_init(&ctx->sha3, first_seed_encaps, ML_KEM_SEED_BYTES * 2, result_seeds);
-	sha3_512(&ctx->sha3);
+	ml_kem_sha3_512(&ctx->sha3);
 
     // Clear intermediate buffer
     ml_kem_memzero(first_seed_encaps, sizeof(first_seed_encaps));
@@ -360,7 +360,7 @@ STATIC void ml_kem_create_temp_secret_y(struct ml_kem_encaps_ctx *ctx, u8 *seed)
 		// Expand seed using SHAKE256 to obtain raw bytes
 		shake_ctx_zero(&ctx->shake);
 		shake_ctx_init(&ctx->shake, inside_seed, ML_KEM_SEED_BYTES + 1, ctx->raw_bytes, number_bytes);
-		shake256(&ctx->shake);
+		ml_kem_shake256(&ctx->shake);
 
 		// Convert raw bytes into polynomial using CBD
 		ml_kem_gen_polynomial_for_cbd(ctx->y + i * ML_KEM_N, ctx->raw_bytes, eta);
@@ -405,7 +405,7 @@ STATIC void ml_kem_create_u_full_matrix(struct ml_kem_encaps_ctx *ctx, u8 *seed)
 		local_seed_noise[32] = counter_noise;
 		shake_ctx_zero(&ctx->shake);
 		shake_ctx_init(&ctx->shake, local_seed_noise, ML_KEM_SEED_BYTES + 1, ctx->raw_bytes, ML_KEM_VECTOR_XOF_BYTES_L34);
-		shake256(&ctx->shake);
+		ml_kem_shake256(&ctx->shake);
 		
 		// Sample noise polynomial using CBD (eta = 2 per standard)
 		ml_kem_gen_polynomial_for_cbd(ctx->poly, ctx->raw_bytes, ML_KEM_CBD_ETA_2);
@@ -458,7 +458,7 @@ STATIC void ml_kem_create_u(struct ml_kem_encaps_ctx *ctx, u8 *seed)
 			shake_ctx_init(&ctx->shake, local_seed_matrix, ML_KEM_SEED_BYTES + 2, ctx->raw_bytes, ML_KEM_MATRIX_XOF_BYTES);
 			int poly_counter = 0;
 			do{
-				shake128(&ctx->shake);
+				ml_kem_shake128(&ctx->shake);
 				poly_counter += ml_kem_gen_polynomial_for_matrix(ctx->poly + poly_counter, ctx->raw_bytes, ML_KEM_MATRIX_XOF_BYTES, (int)ML_KEM_N - poly_counter);
 				if(poly_counter >= ML_KEM_N) { break; }
 			}while(poly_counter < ML_KEM_N);
@@ -481,7 +481,7 @@ STATIC void ml_kem_create_u(struct ml_kem_encaps_ctx *ctx, u8 *seed)
 		local_seed_noise[32] = counter_noise;
 		shake_ctx_zero(&ctx->shake);
 		shake_ctx_init(&ctx->shake, local_seed_noise, ML_KEM_SEED_BYTES + 1, ctx->raw_bytes, ML_KEM_VECTOR_XOF_BYTES_L34);
-		shake256(&ctx->shake);
+		ml_kem_shake256(&ctx->shake);
 		
 		// Sample noise polynomial using CBD (eta = 2 per standard)
 		ml_kem_gen_polynomial_for_cbd(ctx->poly, ctx->raw_bytes, ML_KEM_CBD_ETA_2);
@@ -528,7 +528,7 @@ STATIC void ml_kem_create_v(struct ml_kem_encaps_ctx *ctx, u8 *seed)
 	// Expand seed using SHAKE256 to obtain raw bytes for noise polynomial e2
 	shake_ctx_zero(&ctx->shake);
 	shake_ctx_init(&ctx->shake, local_seed_noise, ML_KEM_SEED_BYTES + 1, ctx->raw_bytes, ML_KEM_VECTOR_XOF_BYTES_L34);
-	shake256(&ctx->shake);
+	ml_kem_shake256(&ctx->shake);
 	
 	// Sample noise polynomial e2 using CBD (eta = 2 per standard)
 	ml_kem_gen_polynomial_for_cbd(ctx->poly, ctx->raw_bytes, ML_KEM_CBD_ETA_2);

@@ -14,8 +14,8 @@
 
 int sha3_ctx_get_mem(struct sha3_ctx *ctx, u64 *state, size_t size_mem);
 void sha3_ctx_init(struct sha3_ctx *ctx, const u8 *in, size_t inlen, u8 *out);
-void sha3_256(struct sha3_ctx *ctx);
-void sha3_512(struct sha3_ctx *ctx);
+void ml_kem_sha3_256(struct sha3_ctx *ctx);
+void ml_kem_sha3_512(struct sha3_ctx *ctx);
 
 static void sha3_absorb(struct sha3_ctx *ctx);
 static void sha3_finalize(struct sha3_ctx *ctx);
@@ -48,7 +48,7 @@ void sha3_ctx_init(struct sha3_ctx *ctx, const u8 *in, size_t inlen, u8 *out)
     ctx->out = out;
 }
 
-void sha3_256(struct sha3_ctx *ctx)
+void ml_kem_sha3_256(struct sha3_ctx *ctx)
 {
     ctx->rate = 136;
     ctx->pos = 0;
@@ -58,7 +58,7 @@ void sha3_256(struct sha3_ctx *ctx)
     sha3_squeeze(ctx, 32);
 }
 
-void sha3_512(struct sha3_ctx *ctx)
+void ml_kem_sha3_512(struct sha3_ctx *ctx)
 {
     ctx->rate = 72;
     ctx->pos = 0;

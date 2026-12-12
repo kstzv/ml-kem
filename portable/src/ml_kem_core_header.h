@@ -28,10 +28,10 @@
 
 #include "ml_kem_linux_kernel_port.h"
 
-#define sha3_256 ml_kem_sha3_256
-#define sha3_512 ml_kem_sha3_512
-#define shake128 ml_kem_shake128
-#define shake256 ml_kem_shake256
+// #define sha3_256 ml_kem_sha3_256
+// #define sha3_512 ml_kem_sha3_512
+// #define shake128 ml_kem_shake128
+// #define shake256 ml_kem_shake256
 
 #elif defined(FREERTOS)
 
@@ -315,15 +315,15 @@ extern void ml_kem_ntt_fips203(u16 f[ML_KEM_N]);
 // SHA3 wrappers (File #6)
 extern int sha3_ctx_get_mem(struct sha3_ctx *ctx, u64 *state, size_t size_mem);
 extern void sha3_ctx_init(struct sha3_ctx *ctx, const u8 *in, size_t inlen, u8 *out);
-extern void sha3_256(struct sha3_ctx *ctx);
-extern void sha3_512(struct sha3_ctx *ctx);
+extern void ml_kem_sha3_256(struct sha3_ctx *ctx);
+extern void ml_kem_sha3_512(struct sha3_ctx *ctx);
 	
 // SHAKE wrappers (File #7)
 extern int shake_ctx_get_mem(struct shake_ctx *ctx, u64 *state, size_t size_mem);
 extern void shake_ctx_init(struct shake_ctx *ctx, const u8 *in, size_t inlen, u8 *out, size_t outlen);
 extern void shake_ctx_zero(struct shake_ctx *ctx);
-extern void shake128(struct shake_ctx *ctx);
-extern void shake256(struct shake_ctx *ctx);
+extern void ml_kem_shake128(struct shake_ctx *ctx);
+extern void ml_kem_shake256(struct shake_ctx *ctx);
 
 extern void shake_absorb(struct shake_ctx *ctx);
 

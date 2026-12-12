@@ -292,7 +292,7 @@ STATIC u16 *get_full_matrix(struct ml_kem_ctx *ctx_keys, struct ml_kem_general_k
 				
 			int poly_counter = 0;
 			do{
-				shake128(&ctx_global->ml_kem_pool[0].encaps_ctx->shake);
+				ml_kem_shake128(&ctx_global->ml_kem_pool[0].encaps_ctx->shake);
 				poly_counter += ml_kem_gen_polynomial_for_matrix((matrix + (i * ctx_keys->k + j) * ML_KEM_N) + poly_counter, 
 					ctx_global->ml_kem_pool[0].encaps_ctx->raw_bytes, ML_KEM_MATRIX_XOF_BYTES, (int)ML_KEM_N - poly_counter);
 					

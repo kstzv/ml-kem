@@ -297,7 +297,7 @@ STATIC int ml_kem_generation_entropy(struct ml_kem_temp *temp, ml_kem_entropy_fn
 	//   - seed_rho   : public matrix A seed
 	//   - seed_sigma : secret/noise generation seed
 	sha3_ctx_init(&temp->sha3, first_seed, ML_KEM_SEED_BYTES + 1, seeds_rho_and_sigma);
-	sha3_512(&temp->sha3);
+	ml_kem_sha3_512(&temp->sha3);
 	ml_kem_memzero(first_seed, sizeof(first_seed));
 	
 	// Store derived seeds in temporary context
@@ -331,7 +331,7 @@ STATIC void ml_kem_create_vector_poly(struct ml_kem_temp *temp)
 		// Expand per-polynomial input into raw pseudorandom bytes
 		shake_ctx_zero(&temp->shake);
 		shake_ctx_init(&temp->shake, local_seed, ML_KEM_SEED_BYTES + 1, temp->raw_bytes, temp->number_raw_bytes_vectors);
-		shake256(&temp->shake);
+		ml_kem_shake256(&temp->shake);
 		
 		// Sample one polynomial from CBD stream
 		ml_kem_gen_polynomial_for_cbd(temp->secret + i * ML_KEM_N, temp->raw_bytes, temp->eta);
@@ -379,7 +379,7 @@ STATIC void ml_kem_create_public_key(struct ml_kem_temp *temp)
 			shake_ctx_init(&temp->shake, local_seed_matrix, ML_KEM_SEED_BYTES + 2, temp->raw_bytes, ML_KEM_MATRIX_XOF_BYTES);
 			int poly_counter = 0;
 			do{
-				shake128(&temp->shake);
+				ml_kem_shake128(&temp->shake);
 				poly_counter += ml_kem_gen_polynomial_for_matrix(temp->poly + poly_counter, temp->raw_bytes, ML_KEM_MATRIX_XOF_BYTES, (int)ML_KEM_N - poly_counter);
 				if(poly_counter >= ML_KEM_N) { break; }
 			}while(poly_counter < ML_KEM_N);
@@ -398,7 +398,7 @@ STATIC void ml_kem_create_public_key(struct ml_kem_temp *temp)
 		local_seed_noise[32] = (u8)counter_noise;
 		shake_ctx_zero(&temp->shake);
 		shake_ctx_init(&temp->shake, local_seed_noise, ML_KEM_SEED_BYTES + 1, temp->raw_bytes, temp->number_raw_bytes_vectors);
-		shake256(&temp->shake);
+		ml_kem_shake256(&temp->shake);
 		
 		// Sample noise via CBD and convert to NTT domain
 		ml_kem_gen_polynomial_for_cbd(temp->poly, temp->raw_bytes, temp->eta);
@@ -481,7 +481,7 @@ STATIC int ml_kem_finally_create_z_and_h_pk(struct ml_kem_ctx *ctx, struct ml_ke
 	
 	// Compute hash of public key (used in KDF during encaps/decaps)
 	sha3_ctx_init(&temp->sha3, ctx->public_key_msg, ctx->public_key_msg_len, ctx->h_pk);
-	sha3_256(&temp->sha3);
+	ml_kem_sha3_256(&temp->sha3);
 
 	return 0;
 }

@@ -151,7 +151,7 @@ struct ml_kem_general_keys_decaps_ctx *ml_kem_create_object_from_imported_sk(u8 
 	struct sha3_ctx sha_ctx;
 	sha3_ctx_get_mem(&sha_ctx, mem_keccak, ML_KEM_KECCAK_STATE_BYTES/sizeof(u64));
 	sha3_ctx_init(&sha_ctx, ctx_keys->public_key_msg, size_pk, computed_hash);
-	sha3_256(&sha_ctx);
+	ml_kem_sha3_256(&sha_ctx);
 	if(memcmp(computed_hash, ctx_keys->h_pk, ML_KEM_SEED_BYTES) != 0)
 	{
 		ml_kem_memzero(computed_hash, sizeof(computed_hash));
@@ -273,7 +273,7 @@ int ml_kem_encaps_core(struct ml_kem_pool_encaps_ctx *ctx_pool, u8 *pk, size_t s
 		}
 		
 		// If no slot available → caller must retry later
-		if(curr_slot == ML_KEM_MAX_POOL_SLOTS + 1) { return err_encaps(-EBUSY); }
+		if(curr_slot == ML_KEM_MAX_POOL_SLOTS + 1) { return err_encaps(-ML_KEM_EBUSY); }
 		
 		// Use the acquired context with the public key supplied for this operation
 		ctx = slot[curr_slot].encaps_ctx;
@@ -330,20 +330,20 @@ int ml_kem_encaps_core(struct ml_kem_pool_encaps_ctx *ctx_pool, u8 *pk, size_t s
 int ml_kem_decaps_core(struct ml_kem_general_keys_decaps_ctx *ctx, u8 *ciphertext, size_t len_ciphertext, u8 *result, size_t len_result)
 {
 	// Validate input pointers
-	if (!ciphertext || !result) { return err_decaps(-EINVAL); }
+	if (!ciphertext || !result) { return err_decaps(-ML_KEM_EINVAL); }
 	
 	// Validate pool and slot array
-	if(!ctx || !ctx->ml_kem_pool) { return err_decaps(-EINVAL); }
+	if(!ctx || !ctx->ml_kem_pool) { return err_decaps(-ML_KEM_EINVAL); }
 	
 	// Validate internal pool memory regions (must be preallocated)
-	if(!ctx->ciphertexts_mem_ptr || !ctx->public_key_msgs_mem_ptr || !ctx->decrypt_mem_ptr || !ctx->encaps_mem_ptr) { return err_decaps(-EINVAL); }
+	if(!ctx->ciphertexts_mem_ptr || !ctx->public_key_msgs_mem_ptr || !ctx->decrypt_mem_ptr || !ctx->encaps_mem_ptr) { return err_decaps(-ML_KEM_EINVAL); }
 	
 	// Validate output buffer size
-	if(len_result != ML_KEM_SEED_BYTES) { return err_decaps(-EINVAL); }
+	if(len_result != ML_KEM_SEED_BYTES) { return err_decaps(-ML_KEM_EINVAL); }
 	
 	// Validate ciphertext length against pool configuration
 	if(len_ciphertext != ctx->ml_kem_pool[0].decrypt_ctx->ciphertext_len)
-	{ return err_decaps(-EINVAL); }
+	{ return err_decaps(-ML_KEM_EINVAL); }
 	
 	// Acquire a free slot (lock-free)
 	size_t curr_slot = ML_KEM_MAX_POOL_SLOTS + 1;
@@ -357,7 +357,7 @@ int ml_kem_decaps_core(struct ml_kem_general_keys_decaps_ctx *ctx, u8 *ciphertex
 	}
 	
 	// If no slot available → caller must retry later
-	if(curr_slot == ML_KEM_MAX_POOL_SLOTS + 1) { return err_decaps(-EBUSY); }
+	if(curr_slot == ML_KEM_MAX_POOL_SLOTS + 1) { return err_decaps(-ML_KEM_EBUSY); }
 	
 	// Step 1: Decrypt ciphertext → recover message m
 	ml_kem_decrypt(ctx->ml_kem_pool[curr_slot].decrypt_ctx, ciphertext);
@@ -387,16 +387,16 @@ int ml_kem_decaps_core(struct ml_kem_general_keys_decaps_ctx *ctx, u8 *ciphertex
 int ml_kem_get_public_key(struct ml_kem_general_keys_decaps_ctx *ctx, u8 *buffer_for_public_key, size_t size_buffer)
 {
 	// Validate pool and slot array
-	if(!ctx || !ctx->ml_kem_pool) { return err_get_pk(-EINVAL); }
+	if(!ctx || !ctx->ml_kem_pool) { return err_get_pk(-ML_KEM_EINVAL); }
 	
 	// Validate internal pool memory regions (must be preallocated)
-	if(!ctx->ciphertexts_mem_ptr || !ctx->public_key_msgs_mem_ptr || !ctx->decrypt_mem_ptr || !ctx->encaps_mem_ptr) { return err_get_pk(-EINVAL); }
+	if(!ctx->ciphertexts_mem_ptr || !ctx->public_key_msgs_mem_ptr || !ctx->decrypt_mem_ptr || !ctx->encaps_mem_ptr) { return err_get_pk(-ML_KEM_EINVAL); }
 	
 	// Validate buffer ptr
-	if(!buffer_for_public_key) { return err_get_pk(-EINVAL); }
+	if(!buffer_for_public_key) { return err_get_pk(-ML_KEM_EINVAL); }
 	
 	// Validate size of buffer
-	if(ctx->ml_kem_pool[0].decrypt_ctx->ctx->public_key_msg_len != size_buffer) { return err_get_pk(-EINVAL); }
+	if(ctx->ml_kem_pool[0].decrypt_ctx->ctx->public_key_msg_len != size_buffer) { return err_get_pk(-ML_KEM_EINVAL); }
 	
 	// Copy key to buffer
 	memcpy(buffer_for_public_key, ctx->ml_kem_pool[0].decrypt_ctx->ctx->public_key_msg, ctx->ml_kem_pool[0].decrypt_ctx->ctx->public_key_msg_len);
@@ -642,7 +642,7 @@ STATIC void ml_kem_decaps_ct_select_ss(struct ml_kem_general_keys_decaps_ctx *ct
 	ctx->ml_kem_pool[curr_slot].encaps_ctx->shake.rate = 136;
 	shake_absorb(&ctx->ml_kem_pool[curr_slot].encaps_ctx->shake);
 	shake_ctx_init(&ctx->ml_kem_pool[curr_slot].encaps_ctx->shake, ciphertext + (136 - ML_KEM_SEED_BYTES), len_ciphertext - (136 - ML_KEM_SEED_BYTES), hash_z, ML_KEM_SEED_BYTES);
-	shake256(&ctx->ml_kem_pool[curr_slot].encaps_ctx->shake);
+	ml_kem_shake256(&ctx->ml_kem_pool[curr_slot].encaps_ctx->shake);
 	
 	// Step 4: Constant-time ciphertext comparison
 	u32 value = 0;
