@@ -116,6 +116,25 @@ struct ml_kem_pool_encaps_ctx *create_encaps_pool(size_t number_slots_512, size_
 //  Nothing (void)
 void ml_kem_encaps_pool_destroy(struct ml_kem_pool_encaps_ctx *ctx);
 
+// Function for deriving a context from a private key based on seeds z and d
+// Parameters:
+//	seed - two forces in the following sequence: d || z
+//	size_seed - size of the first parameter, minimum 64 bytes
+//	level - sequrity level: 2, 3 or 4
+//	size_pool - maximum 128
+// Returns:
+// 	Working context
+struct ml_kem_general_keys_decaps_ctx *ml_kem_create_object_from_imported_seeds(u8 *seed, size_t size_seed, enum ml_kem_k level, size_t size_pool);
+
+// The function of providing two private key seeds in the following sequence: d || z
+// Parameters:
+//	ctx - worfing context
+//	buffer_for_sk - buffer for write
+//  size_buffer_for_sk - size buffer, minimus 64 bytes
+// Returns:
+//	Number of bytes write in the given buffer
+int ml_kem_get_seeds_sk(struct ml_kem_general_keys_decaps_ctx *ctx, u8 *buffer_for_sk, size_t size_buffer_for_sk);
+
 #ifdef ML_KEM_DUDECT_TEST 
 
 // INTERNAL FUNCTIONS EXPOSED FOR TESTING

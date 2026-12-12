@@ -69,7 +69,7 @@ int main(void)
 
         // Extract the public key through the public API
         int ret = ml_kem_get_public_key(ctx_key, public_key, public_key_len);
-        if (ret != 0)
+        if (ret != (int)public_key_len)
         {
             printf("ml_kem_get_public_key() failed at iteration %zu: %d\n", i, ret);
             ml_kem_destroy_core(ctx_key);

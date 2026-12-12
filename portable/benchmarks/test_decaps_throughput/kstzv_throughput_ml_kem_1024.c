@@ -64,7 +64,7 @@ int main()
 	int ret;
 	u8 pk[RES_PUBL_PART_LVL_1024];
 	ret = ml_kem_get_public_key(ctx_keys, pk, RES_PUBL_PART_LVL_1024);
-	if(ret != 0) { printf("Error in ml_kem_get_public_key()\n"); ml_kem_destroy_core(ctx_keys); return -1; }
+	if(ret != RES_PUBL_PART_LVL_1024) { printf("Error in ml_kem_get_public_key()\n"); ml_kem_destroy_core(ctx_keys); return -1; }
 	for(size_t i = 0; i < NUMBER_ITERATIONS; i++)
 	{
 		ret = ml_kem_encaps_core(NULL, pk, RES_PUBL_PART_LVL_1024, ciphertexts[i], LEN_CIPHERTEXT_1024, shared_secrets[i], ML_KEM_SEED_BYTES, NULL);

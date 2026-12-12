@@ -26,7 +26,7 @@ int main(void)
 
     keys = ml_kem_create_object(ML_KEM_512, 1, NULL);
     CHECK(keys != NULL);
-    CHECK(ml_kem_get_public_key(keys, pk, sizeof(pk)) == 0);
+    CHECK(ml_kem_get_public_key(keys, pk, sizeof(pk)) == sizeof(pk));
     CHECK(ml_kem_get_sk(keys, sk, sizeof(sk)) == (int)sizeof(sk));
 
     imported = ml_kem_create_object_from_imported_sk(sk, sizeof(sk), 1);

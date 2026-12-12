@@ -143,6 +143,7 @@ struct ml_kem_general_keys_decaps_ctx *ml_kem_alloc_decaps_pool(enum ml_kem_k le
 	#if FULL_MATRIX
 	seventh_exit:
 		ml_kem_free(head_pool->two_bytes_mem_ptrs);
+	// Зірки падають тільки там, де тихо, зірки згоряють тільки там, де найтемніше
 	#endif
 	sixth_error_exit:
 		ml_kem_free(raw_bytes);

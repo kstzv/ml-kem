@@ -137,6 +137,8 @@ int err_decaps(const int err);
 int err_get_pk(const int err);
 int err_get_sk(const int err);
 struct ml_kem_pool_encaps_ctx *err_create_encaps_pool(const int err);
+struct ml_kem_general_keys_decaps_ctx *err_ml_kem_create_object_from_imported_seeds(const int err);
+int err_ml_kem_get_seeds_sk(const int err);
 
 // ML-KEM security level parameter k:
 // Defines matrix/vector dimensions:
@@ -177,17 +179,20 @@ struct shake_ctx {
 
 // Persistent key context for ML-KEM
 struct ml_kem_ctx {
-	u8 seed_rho[ML_KEM_SEED_BYTES];  // Seed used to deterministically generate matrix A
-	enum ml_kem_k k;                 // Security level / dimension parameter
-	u16 *secret;                     // Secret key (vector s)
-	u8  *public_key_msg;             // Packed public key (t || seed_rho)
-	size_t public_key_msg_len;       // Length of packed public key
-	u8 z[ML_KEM_SEED_BYTES];         // Random fallback value used in decapsulation (implicit rejection mechanism)
-	u8 h_pk[ML_KEM_SEED_BYTES];      // Hash of public key
+	u8 seed_rho[ML_KEM_SEED_BYTES];   // Seed used to deterministically generate matrix A
+	enum ml_kem_k k;                  // Security level / dimension parameter
+	u16 *secret;                      // Secret key (vector s)
+	u8  *public_key_msg;              // Packed public key (t || seed_rho)
+	size_t public_key_msg_len;        // Length of packed public key
+	u8 z[ML_KEM_SEED_BYTES];          // Random fallback value used in decapsulation (implicit rejection mechanism)
+	u8 h_pk[ML_KEM_SEED_BYTES];       // Hash of public key
+	u8 first_seed[ML_KEM_SEED_BYTES]; // First get seed
+	bool seed_available;              // Presence of a seed
 };
 
 // Temporary structure used during key generation
 struct ml_kem_temp {
+	u8 first_seed[ML_KEM_SEED_BYTES]; // First get seed
 	u8 seed_sigma[ML_KEM_SEED_BYTES]; // Seed for noise and secret vector generation
 	u8 seed_rho[ML_KEM_SEED_BYTES];   // Seed for matrix A
 	enum ml_kem_k k;                  // Security level
@@ -289,7 +294,7 @@ struct ml_kem_pool_encaps_ctx {
 };
 
 // Key generation API (File #2)
-extern int ml_kem_create_ctx_struct(struct ml_kem_temp *temp, struct ml_kem_ctx *ctx, ml_kem_entropy_fn entropy);
+extern int ml_kem_create_ctx_struct(struct ml_kem_temp *temp, struct ml_kem_ctx *ctx, ml_kem_entropy_fn entropy, u8 *seeds);
 extern struct ml_kem_temp *ml_kem_temp_alloc(enum ml_kem_k level);
 extern struct ml_kem_ctx *ml_kem_ctx_alloc(enum ml_kem_k level);
 extern void ml_kem_destroy_temp_struct(struct ml_kem_temp *temp);

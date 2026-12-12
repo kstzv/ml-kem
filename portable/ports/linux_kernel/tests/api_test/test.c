@@ -52,7 +52,7 @@ static int ml_kem_api_test_level(enum ml_kem_k level, unsigned int bits, size_t 
 	
 
     ret = ml_kem_get_public_key(ctx, pk, pk_len);
-    if (ret) 
+    if(ret != (int)pk_len) 
     {
         pr_err("ml_kem_api_test: ML-KEM-%u get public key failed: %d\n", bits, ret);
         goto out;

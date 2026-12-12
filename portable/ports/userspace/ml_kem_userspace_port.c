@@ -95,3 +95,11 @@ struct ml_kem_pool_encaps_ctx *err_create_encaps_pool(const int err)
 	(void)err;
 	return NULL;
 }
+
+struct ml_kem_general_keys_decaps_ctx *err_ml_kem_create_object_from_imported_seeds(const int err)
+{
+	(void)err;
+	return NULL;
+}
+
+int err_ml_kem_get_seeds_sk(const int err) { return err; }

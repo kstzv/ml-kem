@@ -37,10 +37,8 @@ int main(void)
         u8 result_bad_2[32];
 
         // Get public key
-        ret = ml_kem_get_public_key(
-            ctx, public_key, sizeof(public_key)
-        );
-        if(ret != 0)
+        ret = ml_kem_get_public_key(ctx, public_key, sizeof(public_key));
+        if(ret != sizeof(public_key))
         {
             printf("get public key failed\n");
             goto error_exit;

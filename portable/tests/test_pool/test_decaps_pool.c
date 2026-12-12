@@ -80,8 +80,7 @@ int main(void)
 
     // Create decapsulation pool. Pool size is intentionally smaller than thread count to induce heavy contention
     struct ml_kem_general_keys_decaps_ctx *pool = ml_kem_create_object(level, pool_size, NULL);
-
-    if (!pool) 
+    if(!pool) 
     {
         printf("Pool creation failed\n");
         pthread_barrier_destroy(&barrier);
@@ -91,8 +90,7 @@ int main(void)
     // Extract public key through the public API rather than accessing internal pool fields
     u8 public_key[RES_PUBL_PART_LVL_1024];
     int ret = ml_kem_get_public_key(pool, public_key, sizeof(public_key));
-
-    if (ret != 0) 
+    if(ret != sizeof(public_key)) 
     {
         printf("Public key extraction failed: %d\n", ret);
         ml_kem_destroy_core(pool);
@@ -106,8 +104,7 @@ int main(void)
     u8 ciphertext[LEN_CIPHERTEXT_1024];
 
     ret = ml_kem_encaps_core(NULL, public_key, sizeof(public_key), ciphertext, sizeof(ciphertext), shared_secret, sizeof(shared_secret), NULL);
-
-    if (ret != 0) 
+    if(ret != 0) 
     {
         printf("Encaps failed: %d\n", ret);
         ml_kem_destroy_core(pool);
@@ -127,16 +124,10 @@ int main(void)
     };
 
     // Spawn worker threads
-    for (int i = 0; i < THREADS; i++)
-    {
-        pthread_create(&threads[i], NULL, worker, &arg);
-    }
+    for (int i = 0; i < THREADS; i++) { pthread_create(&threads[i], NULL, worker, &arg); }
 
     // Wait for all threads to complete
-    for (int i = 0; i < THREADS; i++)
-    {
-        pthread_join(threads[i], NULL);
-    }
+    for (int i = 0; i < THREADS; i++) { pthread_join(threads[i], NULL); }
 
     // Cleanup resources. Ciphertext is a stack array now and must not be freed.
     ml_kem_destroy_core(pool);

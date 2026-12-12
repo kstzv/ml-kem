@@ -44,7 +44,7 @@ int main(void)
     for(size_t i = 0; i < LOOPS; i++)
     {
 		ret = ml_kem_get_public_key(ctx_512, pk_512, RES_PUBL_PART_LVL_512);
-		if(ret != 0) { printf("Error: get pk ML_KEM_512\n"); goto ex_3; }
+		if(ret != RES_PUBL_PART_LVL_512) { printf("Error: get pk ML_KEM_512\n"); goto ex_3; }
 		
 		ret = ml_kem_encaps_core(NULL, pk_512, RES_PUBL_PART_LVL_512, ct_512, LEN_CIPHERTEXT_512, result, 32, NULL);
 		if(ret != 0) { printf("Error in ml_kem_encaps_core() for ML_KEM_512\n"); goto ex_3; }
@@ -78,7 +78,7 @@ int main(void)
 	for(size_t i = 0; i < LOOPS; i++)
     {
 		ret = ml_kem_get_public_key(ctx_768, pk_768, RES_PUBL_PART_LVL_768);
-		if(ret != 0) { printf("Error: get pk ML_KEM_768\n"); goto ex_3; }
+		if(ret != RES_PUBL_PART_LVL_768) { printf("Error: get pk ML_KEM_768\n"); goto ex_3; }
 		
 		ret = ml_kem_encaps_core(NULL, pk_768, RES_PUBL_PART_LVL_768, ct_768, LEN_CIPHERTEXT_768, result, 32, NULL);
 		if(ret != 0) { printf("Error in ml_kem_encaps_core() for ML_KEM_1024\n"); goto ex_3; }
@@ -112,7 +112,7 @@ int main(void)
 	for(size_t i = 0; i < LOOPS; i++)
     {
 		ret = ml_kem_get_public_key(ctx_1024, pk_1024, RES_PUBL_PART_LVL_1024);
-		if(ret != 0) { printf("Error: get pk ML_KEM_1024\n"); goto ex_3; }
+		if(ret != RES_PUBL_PART_LVL_1024) { printf("Error: get pk ML_KEM_1024\n"); goto ex_3; }
 		
 		ret = ml_kem_encaps_core(NULL, pk_1024, RES_PUBL_PART_LVL_1024, ct_1024, LEN_CIPHERTEXT_1024, result, 32, NULL);
 		if(ret != 0) { printf("Error in ml_kem_encaps_core() for ML_KEM_1024\n"); goto ex_3; }

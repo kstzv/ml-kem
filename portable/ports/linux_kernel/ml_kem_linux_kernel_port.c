@@ -80,3 +80,12 @@ struct ml_kem_pool_encaps_ctx *err_create_encaps_pool(const int err)
 	else if( err == -ML_KEM_ENOMEM) { return ERR_PTR(-ENOMEM); }
 	else { return ERR_PTR(-EFAULT); }
 }
+
+struct ml_kem_general_keys_decaps_ctx *err_ml_kem_create_object_from_imported_seeds(const int err)
+{
+	if(err == -ML_KEM_EINVAL) { return ERR_PTR(-EINVAL); }
+	else if( err == -ML_KEM_ENOMEM) { return ERR_PTR(-ENOMEM); }
+	else { return ERR_PTR(-EFAULT); }
+}
+
+int err_ml_kem_get_seeds_sk(const int err) { return err; }

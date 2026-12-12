@@ -230,7 +230,7 @@ static void ml_kem_test_task(void *argument)
                 if (decaps_ctx == NULL) { failed_step = "ml_kem_create_object"; break; }
 
                 ret = ml_kem_get_public_key(decaps_ctx, pk, size_pk);
-                if (ret != 0) { failed_step = "ml_kem_get_public_key"; break; }
+                if (ret != (int)size_pk) { failed_step = "ml_kem_get_public_key"; break; }
 
                 // Alternate between reusable-pool and temporary-context modes.
                 // This verifies both branches of the new encapsulation API.

@@ -220,7 +220,7 @@ int func_test_decaps(enum ml_kem_k level)
 	// Retrieve the matching serialized public key into the maximum-sized buffer
 	u8 pk[RES_PUBL_PART_LVL_1024];
 	ret = ml_kem_get_public_key(decaps_pool_ctx, pk, size_pk);
-	if(ret != 0) { ret = -2; goto exit; }
+	if(ret != (int)size_pk) { ret = -2; goto exit; }
 	
 	// Each worker receives a separate ciphertext and expected shared secret
 	u8 ct[NUMBER_THREADS][LEN_CIPHERTEXT_1024];
@@ -321,7 +321,7 @@ int func_test_encaps(enum ml_kem_k level)
 	// Copy the public key once; all workers read from this same buffer
 	u8 pk[RES_PUBL_PART_LVL_1024];
 	ret = ml_kem_get_public_key(decaps_pool_ctx, pk, size_pk);
-	if(ret != 0) { ret = -2; goto exit; }
+	if(ret != (int)size_pk) { ret = -2; goto exit; }
 	
 	// Launch workers that independently perform encapsulation/decapsulation round trips
 	for(size_t i = 0; i < NUMBER_THREADS; i++)

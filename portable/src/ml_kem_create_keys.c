@@ -8,18 +8,18 @@
 #include "ml_kem_core_header.h"
 
 // External (cross-module) function declarations
-int ml_kem_create_ctx_struct(struct ml_kem_temp *temp, struct ml_kem_ctx *ctx, ml_kem_entropy_fn entropy);
+int ml_kem_create_ctx_struct(struct ml_kem_temp *temp, struct ml_kem_ctx *ctx, ml_kem_entropy_fn entropy, u8 *seeds);
 struct ml_kem_temp *ml_kem_temp_alloc(enum ml_kem_k level);
 struct ml_kem_ctx *ml_kem_ctx_alloc(enum ml_kem_k level);
 void ml_kem_destroy_temp_struct(struct ml_kem_temp *temp);
 void ml_kem_destroy_ctx_struct(struct ml_kem_ctx *ctx);
 
 // Internal (static) helpers
-STATIC int ml_kem_generation_entropy(struct ml_kem_temp *temp,  ml_kem_entropy_fn entropy);
+STATIC int ml_kem_generation_entropy(struct ml_kem_temp *temp,  ml_kem_entropy_fn entropy, u8 *seeds);
 STATIC void ml_kem_create_vector_poly(struct ml_kem_temp *temp);
 STATIC void ml_kem_create_public_key(struct ml_kem_temp *temp);
 STATIC void ml_kem_convert_to_bytes_format_and_copy(struct ml_kem_temp *temp, struct ml_kem_ctx *ctx);
-STATIC int ml_kem_finally_create_z_and_h_pk(struct ml_kem_ctx *ctx, struct ml_kem_temp *temp, ml_kem_entropy_fn entropy);
+STATIC int ml_kem_finally_create_z_and_h_pk(struct ml_kem_ctx *ctx, struct ml_kem_temp *temp, ml_kem_entropy_fn entropy, u8 *seeds);
 
 
 // Main key generation routine.
@@ -36,7 +36,7 @@ STATIC int ml_kem_finally_create_z_and_h_pk(struct ml_kem_ctx *ctx, struct ml_ke
 // Returns:
 //   0 on success
 //   negative error code (e.g. -EINVAL) on failure
-int ml_kem_create_ctx_struct(struct ml_kem_temp *temp, struct ml_kem_ctx *ctx, ml_kem_entropy_fn entropy)
+int ml_kem_create_ctx_struct(struct ml_kem_temp *temp, struct ml_kem_ctx *ctx, ml_kem_entropy_fn entropy, u8 *seeds)
 {
 	// Validate temporary structure and its internal buffers
 	if(!temp || !temp->poly || !temp->raw_bytes || !temp->secret || !temp->public_key)
@@ -54,7 +54,7 @@ int ml_kem_create_ctx_struct(struct ml_kem_temp *temp, struct ml_kem_ctx *ctx, m
 	{ return -ML_KEM_EINVAL; }
 	
 	// Step 1: Generate entropy and derive seed_rho / seed_sigma
-	int ret = ml_kem_generation_entropy(temp, entropy);
+	int ret = ml_kem_generation_entropy(temp, entropy, seeds);
 	if(ret != 0) { return ret;}
 	
 	// Step 2: Generate secret key vector s (CBD sampling in NTT domain)
@@ -67,7 +67,7 @@ int ml_kem_create_ctx_struct(struct ml_kem_temp *temp, struct ml_kem_ctx *ctx, m
 	ml_kem_convert_to_bytes_format_and_copy(temp, ctx);
 	
 	// Step 5: Finalize context (generate z and H(pk))
-	ret = ml_kem_finally_create_z_and_h_pk(ctx, temp, entropy);
+	ret = ml_kem_finally_create_z_and_h_pk(ctx, temp, entropy, seeds);
 	if(ret != 0) { return ret;}
 	
 	return 0;
@@ -218,6 +218,7 @@ void ml_kem_destroy_temp_struct(struct ml_kem_temp *temp)
 	// Wipe seed material (used for secret and noise generation)
 	ml_kem_memzero(temp->seed_sigma, sizeof(temp->seed_sigma));
 	ml_kem_memzero(temp->seed_rho, sizeof(temp->seed_rho));
+	ml_kem_memzero(temp->first_seed, sizeof(temp->first_seed));
 	
 	// Free structure itself (no further access expected)
 	ml_kem_free(temp);
@@ -250,6 +251,7 @@ void ml_kem_destroy_ctx_struct(struct ml_kem_ctx *ctx)
 	 //   - h_pk : hash of public key (used in KDF)
 	ml_kem_memzero(ctx->z, ML_KEM_SEED_BYTES);
     ml_kem_memzero(ctx->h_pk, ML_KEM_SEED_BYTES);
+    ml_kem_memzero(ctx->first_seed, ML_KEM_SEED_BYTES);
 	 
 	// Free structure itself
 	ml_kem_free(ctx);
@@ -258,37 +260,47 @@ void ml_kem_destroy_ctx_struct(struct ml_kem_ctx *ctx)
 // Generate initial entropy and derive seed_rho / seed_sigma.
 // FIPS 203-compatible approach: sample 32 random bytes, append parameter k,
 // Then expand with SHA3-512 into two independent 32-byte seeds.
-STATIC int ml_kem_generation_entropy(struct ml_kem_temp *temp, ml_kem_entropy_fn entropy)
+STATIC int ml_kem_generation_entropy(struct ml_kem_temp *temp, ml_kem_entropy_fn entropy, u8 *seeds)
 {
 	u8 first_seed[ML_KEM_SEED_BYTES + 1];          // 32-byte random seed || 1-byte parameter k
     u8 seeds_rho_and_sigma[ML_KEM_SEED_BYTES * 2]; // 64-byte SHA3-512 output: rho || sigma
     
-#ifdef ML_KEM_TEST // copy value for test
+	if(seeds) { memcpy(first_seed, seeds, ML_KEM_SEED_BYTES); }
+	else {
+	#ifdef ML_KEM_TEST
 
-	(void)entropy;
-	memcpy(first_seed, mass_d, ML_KEM_SEED_BYTES);
-	
-#else             // Read 32 bytes of system entropy
-    
-    if(entropy == NULL) 
-    { 
-		if(ml_kem_entropy(first_seed, ML_KEM_SEED_BYTES) != 0) 
-		{ 
-			ml_kem_memzero(first_seed, sizeof(first_seed));
-			ml_kem_memzero(seeds_rho_and_sigma, sizeof(seeds_rho_and_sigma));
-			return -ML_KEM_SYSTEM_ENTROPY_FAILED; 
-		} 
-	}else 
-	{ 
-		if(entropy(first_seed, ML_KEM_SEED_BYTES) != 0) 
-		{ 
-			ml_kem_memzero(first_seed, sizeof(first_seed));
-			ml_kem_memzero(seeds_rho_and_sigma, sizeof(seeds_rho_and_sigma));
-			return -ML_KEM_CALLBACK_ENTROPY_FAILED; 
-		}	
+    (void)entropy;
+    memcpy(first_seed, mass_d, ML_KEM_SEED_BYTES);
+
+	#else
+
+    if(entropy == NULL)
+    {
+        if(ml_kem_entropy(first_seed, ML_KEM_SEED_BYTES) != 0)
+        {
+            ml_kem_memzero(first_seed, sizeof(first_seed));
+            ml_kem_memzero(seeds_rho_and_sigma,
+                          sizeof(seeds_rho_and_sigma));
+
+            return -ML_KEM_SYSTEM_ENTROPY_FAILED;
+        }
+    }
+    else
+    {
+        if(entropy(first_seed, ML_KEM_SEED_BYTES) != 0)
+        {
+            ml_kem_memzero(first_seed, sizeof(first_seed));
+            ml_kem_memzero(seeds_rho_and_sigma,
+                          sizeof(seeds_rho_and_sigma));
+
+            return -ML_KEM_CALLBACK_ENTROPY_FAILED;
+        }
+    }
+
+	#endif
 	}
 
-#endif
+	memcpy(temp->first_seed, first_seed, ML_KEM_SEED_BYTES);
 	
 	// Append ML-KEM parameter k (matrix/vector dimension)
 	first_seed[32] = (u8)temp->k;
@@ -464,7 +476,10 @@ STATIC void ml_kem_convert_to_bytes_format_and_copy(struct ml_kem_temp *temp, st
 
 	// Store seed_rho in context (useful for re-derivation or testing scenarios)
 	memcpy(ctx->seed_rho, temp->seed_rho, ML_KEM_SEED_BYTES);
-
+	
+	memcpy(ctx->first_seed, temp->first_seed, ML_KEM_SEED_BYTES);
+	ctx->seed_available = true;
+	
 	 // Note:
 	 //   ctx->k and ctx->public_key_msg_len are initialized and validated
 	 //   during context allocation and key generation setup.
@@ -473,11 +488,17 @@ STATIC void ml_kem_convert_to_bytes_format_and_copy(struct ml_kem_temp *temp, st
 // Generate auxiliary values for decapsulation:
 //   - z    : random fallback secret
 //   - h_pk : hash of serialized public key
-STATIC int ml_kem_finally_create_z_and_h_pk(struct ml_kem_ctx *ctx, struct ml_kem_temp *temp, ml_kem_entropy_fn entropy)
+STATIC int ml_kem_finally_create_z_and_h_pk(struct ml_kem_ctx *ctx, struct ml_kem_temp *temp, ml_kem_entropy_fn entropy, u8 *seeds)
 {
 	// Fill z with 32 bytes of system entropy
-	if(entropy == NULL) { if(ml_kem_entropy(ctx->z, ML_KEM_SEED_BYTES) != 0) { return -ML_KEM_SYSTEM_ENTROPY_FAILED; } }
-	else { if(entropy(ctx->z, ML_KEM_SEED_BYTES) != 0) { return -ML_KEM_CALLBACK_ENTROPY_FAILED; } }
+	if(seeds)
+	{
+		memcpy(ctx->z, seeds + ML_KEM_SEED_BYTES, ML_KEM_SEED_BYTES);
+	}else 
+	{
+		if(entropy == NULL) { if(ml_kem_entropy(ctx->z, ML_KEM_SEED_BYTES) != 0) { return -ML_KEM_SYSTEM_ENTROPY_FAILED; } }
+		else { if(entropy(ctx->z, ML_KEM_SEED_BYTES) != 0) { return -ML_KEM_CALLBACK_ENTROPY_FAILED; } }
+	}
 	
 	// Compute hash of public key (used in KDF during encaps/decaps)
 	sha3_ctx_init(&temp->sha3, ctx->public_key_msg, ctx->public_key_msg_len, ctx->h_pk);

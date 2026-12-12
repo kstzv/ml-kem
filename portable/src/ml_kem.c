@@ -13,6 +13,8 @@ int ml_kem_get_public_key(struct ml_kem_general_keys_decaps_ctx *ctx, u8 *buffer
 int ml_kem_get_sk(struct ml_kem_general_keys_decaps_ctx *ctx, u8 *buffer_for_sk, size_t size_buffer_for_sk);
 struct ml_kem_pool_encaps_ctx *create_encaps_pool(size_t number_slots_512, size_t number_slots_768, size_t number_slots_1024);
 void ml_kem_encaps_pool_destroy(struct ml_kem_pool_encaps_ctx *ctx);
+struct ml_kem_general_keys_decaps_ctx *ml_kem_create_object_from_imported_seeds(u8 *seed, size_t size_seed, enum ml_kem_k level, size_t size_pool);
+int ml_kem_get_seeds_sk(struct ml_kem_general_keys_decaps_ctx *ctx, u8 *buffer_for_sk, size_t size_buffer_for_sk);
 
 // Forward declarations of local function in this module
 STATIC void ml_kem_decaps_ct_select_ss(struct ml_kem_general_keys_decaps_ctx *ctx, u8 *ciphertext, size_t len_ciphertext, u8 *result, size_t curr_slot);
@@ -41,8 +43,7 @@ STATIC bool ml_kem_validate_pk(const u8 *pk, size_t size_pk);
 struct ml_kem_general_keys_decaps_ctx *ml_kem_create_object(enum ml_kem_k level, size_t ml_kem_pool_count, ml_kem_entropy_fn entropy)
 {
 	// Validate security level
-	if(level != ML_KEM_512 && level != ML_KEM_768 && level != ML_KEM_1024)
-	{ return err_create_keys(-ML_KEM_EINVAL); }
+	if(level != ML_KEM_512 && level != ML_KEM_768 && level != ML_KEM_1024) { return err_create_keys(-ML_KEM_EINVAL); }
 	
 	// Validate pool size (parallelism bound)
 	if(ml_kem_pool_count == 0 || ml_kem_pool_count > ML_KEM_MAX_POOL_SLOTS)
@@ -65,7 +66,7 @@ struct ml_kem_general_keys_decaps_ctx *ml_kem_create_object(enum ml_kem_k level,
 	if(!temp_keys) { ret = -ML_KEM_ENOMEM; goto error_exit; }
 	
 	// Generate keypair
-	ret = ml_kem_create_ctx_struct(temp_keys, ctx_keys, entropy);
+	ret = ml_kem_create_ctx_struct(temp_keys, ctx_keys, entropy, NULL);
 	if(ret != 0) 
 	{ 
 		ml_kem_destroy_temp_struct(temp_keys); 
@@ -396,12 +397,12 @@ int ml_kem_get_public_key(struct ml_kem_general_keys_decaps_ctx *ctx, u8 *buffer
 	if(!buffer_for_public_key) { return err_get_pk(-ML_KEM_EINVAL); }
 	
 	// Validate size of buffer
-	if(ctx->ml_kem_pool[0].decrypt_ctx->ctx->public_key_msg_len != size_buffer) { return err_get_pk(-ML_KEM_EINVAL); }
+	if(ctx->ml_kem_pool[0].decrypt_ctx->ctx->public_key_msg_len > size_buffer) { return err_get_pk(-ML_KEM_EINVAL); }
 	
 	// Copy key to buffer
 	memcpy(buffer_for_public_key, ctx->ml_kem_pool[0].decrypt_ctx->ctx->public_key_msg, ctx->ml_kem_pool[0].decrypt_ctx->ctx->public_key_msg_len);
 	
-	return 0;
+	return (int)ctx->ml_kem_pool[0].decrypt_ctx->ctx->public_key_msg_len;
 }
 
 // Function for retrieving a private key in a standard-compliant format
@@ -629,6 +630,67 @@ void ml_kem_encaps_pool_destroy(struct ml_kem_pool_encaps_ctx *ctx)
 	ml_kem_free(ctx);
 }
 
+struct ml_kem_general_keys_decaps_ctx *ml_kem_create_object_from_imported_seeds(u8 *seed, size_t size_seed, enum ml_kem_k level, size_t size_pool)
+{
+	// Checks params
+	if(size_seed != 64) { return err_ml_kem_create_object_from_imported_seeds(-ML_KEM_EINVAL); }
+	if(!seed) { return err_ml_kem_create_object_from_imported_seeds(-ML_KEM_EINVAL); }
+	if(level != ML_KEM_512 && level != ML_KEM_768 && level != ML_KEM_1024) { return err_ml_kem_create_object_from_imported_seeds(-ML_KEM_EINVAL); }
+	
+	// Key generation structures:
+	// temp_keys - temporary (wiped after use)
+	// ctx_keys  - persistent (stored inside pool)
+	struct ml_kem_temp *temp_keys;
+	struct ml_kem_ctx *ctx_keys;
+	
+	// Allocate persistent key context
+	ctx_keys = ml_kem_ctx_alloc(level);
+	if(!ctx_keys) { return err_ml_kem_create_object_from_imported_seeds(-ML_KEM_ENOMEM); }
+	
+	int ret;
+	
+	// Allocate temporary key generation context
+	temp_keys = ml_kem_temp_alloc(level);
+	if(!temp_keys) { ret = -ML_KEM_ENOMEM; goto error_exit; }
+	
+	// Generate keypair
+	ret = ml_kem_create_ctx_struct(temp_keys, ctx_keys, NULL, seed);
+	if(ret != 0) 
+	{ 
+		ml_kem_destroy_temp_struct(temp_keys); 
+		goto error_exit; 
+	}
+	
+	// Wipe and destroy temporary key material (no longer needed)
+	ml_kem_destroy_temp_struct(temp_keys);
+	
+	// Allocate decapsulation pool (contains encaps + decrypt contexts per slot)
+	struct ml_kem_general_keys_decaps_ctx *ctx_pool;
+	ctx_pool = ml_kem_alloc_decaps_pool(level, size_pool, ctx_keys);
+	if(!ctx_pool) { ret = -ML_KEM_ENOMEM; goto error_exit; }
+	
+	return ctx_pool;
+	
+	// Error path: destroy persistent keys
+	error_exit:
+		ml_kem_destroy_ctx_struct(ctx_keys);
+		return err_ml_kem_create_object_from_imported_seeds(ret);
+}
+
+int ml_kem_get_seeds_sk(struct ml_kem_general_keys_decaps_ctx *ctx, u8 *buffer_for_sk, size_t size_buffer_for_sk)
+{
+	if(!ctx) { return err_ml_kem_get_seeds_sk(-ML_KEM_EINVAL); }
+	if(!buffer_for_sk) { return err_ml_kem_get_seeds_sk(-ML_KEM_EINVAL); }
+	if(size_buffer_for_sk < 64) { return err_ml_kem_get_seeds_sk(-ML_KEM_EINVAL); }
+	
+	memcpy(buffer_for_sk, ctx->ml_kem_pool->decrypt_ctx->ctx->first_seed, ML_KEM_SEED_BYTES);
+	memcpy(buffer_for_sk + ML_KEM_SEED_BYTES, ctx->ml_kem_pool->decrypt_ctx->ctx->z, ML_KEM_SEED_BYTES);
+	
+	return 64;
+}
+	
+	
+
 // Function to check the coincidence of ciphertexts after decrypt and re-encaps	
 STATIC void ml_kem_decaps_ct_select_ss(struct ml_kem_general_keys_decaps_ctx *ctx, u8 *ciphertext, size_t len_ciphertext, u8 *result, size_t curr_slot)
 {
@@ -756,6 +818,8 @@ EXPORT_SYMBOL_GPL(ml_kem_get_public_key);
 EXPORT_SYMBOL_GPL(ml_kem_get_sk);
 EXPORT_SYMBOL_GPL(create_encaps_pool);
 EXPORT_SYMBOL_GPL(ml_kem_encaps_pool_destroy);
+EXPORT_SYMBOL_GPL(ml_kem_create_object_from_imported_seeds);
+EXPORT_SYMBOL_GPL(ml_kem_get_seeds_sk);
 
 #endif
 

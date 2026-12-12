@@ -130,7 +130,7 @@ int main()
     }
 
     u8 pk[RES_PUBL_PART_LVL_512];
-    if (ml_kem_get_public_key(ctx_keys, pk, sizeof(pk)) != 0) 
+    if (ml_kem_get_public_key(ctx_keys, pk, sizeof(pk)) != sizeof(pk)) 
     {
         fprintf(stderr, "ml_kem_get_public_key failed\n");
         ml_kem_destroy_core(ctx_keys);

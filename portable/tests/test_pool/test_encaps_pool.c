@@ -98,18 +98,16 @@ int main(void)
     gate.cancelled = 0;
 
     decaps = ml_kem_create_object(ML_KEM_1024, POOL_SIZE, NULL);
-    if (!decaps) { fprintf(stderr, "Decapsulation object creation failed\n"); goto cleanup; }
-    if (ml_kem_get_public_key(decaps, pk, sizeof(pk)) != 0) {
-        fprintf(stderr, "Public key extraction failed\n");
-        goto cleanup;
-    }
+    if(!decaps) { fprintf(stderr, "Decapsulation object creation failed\n"); goto cleanup; }
+    if(ml_kem_get_public_key(decaps, pk, sizeof(pk)) != sizeof(pk)) { fprintf(stderr, "Public key extraction failed\n"); goto cleanup; }
     encaps = create_encaps_pool(0, 0, POOL_SIZE);
-    if (!encaps) { fprintf(stderr, "Encapsulation pool creation failed\n"); goto cleanup; }
+    if(!encaps) { fprintf(stderr, "Encapsulation pool creation failed\n"); goto cleanup; }
 
     args = calloc(THREADS, sizeof(*args));
-    if (!args) { perror("calloc"); goto cleanup; }
+    if(!args) { perror("calloc"); goto cleanup; }
 
-    for (size_t i = 0; i < THREADS; ++i) {
+    for (size_t i = 0; i < THREADS; ++i) 
+    {
         args[i].pool = encaps;
         args[i].public_key = pk;
         args[i].gate = &gate;
@@ -132,16 +130,18 @@ int main(void)
     pthread_mutex_unlock(&gate.mutex);
 
 join_workers:
-    for (size_t i = 0; i < created; ++i) {
+    for (size_t i = 0; i < created; ++i) 
+    {
         int err = pthread_join(threads[i], NULL);
-        if (err != 0) { fprintf(stderr, "pthread_join failed: %s\n", strerror(err)); abort(); }
+        if(err != 0) { fprintf(stderr, "pthread_join failed: %s\n", strerror(err)); abort(); }
     }
     if (gate.cancelled) goto cleanup;
 
     // Workers only compete for encapsulation slots. Verify the LAST successful
     // ciphertext/secret from each worker after all threads have completed.
     // Other tests should cover broader cryptographic correctness.
-    for (size_t i = 0; i < created; ++i) {
+    for (size_t i = 0; i < created; ++i) 
+    {
         total_success += args[i].successes;
         total_busy += args[i].busy;
         total_errors += args[i].errors;
@@ -165,9 +165,7 @@ join_workers:
     if (total_errors == 0 && total_success > 0) {
         puts("SUCCESS");
         exit_code = EXIT_SUCCESS;
-    } else {
-        puts("FAILURE");
-    }
+    } else { puts("FAILURE"); }
 
 cleanup:
     free(args);
