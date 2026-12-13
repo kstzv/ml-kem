@@ -639,6 +639,7 @@ void ml_kem_encaps_pool_destroy(struct ml_kem_pool_encaps_ctx *ctx)
 struct ml_kem_general_keys_decaps_ctx *ml_kem_create_object_from_imported_seeds(u8 *seed, size_t size_seed, enum ml_kem_k level, size_t size_pool)
 {
 	// Checks params
+	if (size_pool == 0 || size_pool > ML_KEM_MAX_POOL_SLOTS) { return err_ml_kem_create_object_from_imported_seeds(-ML_KEM_EINVAL); }
 	if(size_seed != 64) { return err_ml_kem_create_object_from_imported_seeds(-ML_KEM_EINVAL); }
 	if(!seed) { return err_ml_kem_create_object_from_imported_seeds(-ML_KEM_EINVAL); }
 	if(level != ML_KEM_512 && level != ML_KEM_768 && level != ML_KEM_1024) { return err_ml_kem_create_object_from_imported_seeds(-ML_KEM_EINVAL); }
@@ -688,6 +689,7 @@ int ml_kem_get_seeds_sk(struct ml_kem_general_keys_decaps_ctx *ctx, u8 *buffer_f
 	if(!ctx) { return err_ml_kem_get_seeds_sk(-ML_KEM_EINVAL); }
 	if(!buffer_for_sk) { return err_ml_kem_get_seeds_sk(-ML_KEM_EINVAL); }
 	if(size_buffer_for_sk < 64) { return err_ml_kem_get_seeds_sk(-ML_KEM_EINVAL); }
+	if(!ctx->ml_kem_pool->decrypt_ctx->ctx->seed_available) { return err_ml_kem_get_seeds_sk(-ML_KEM_EINVAL); }
 	
 	memcpy(buffer_for_sk, ctx->ml_kem_pool->decrypt_ctx->ctx->first_seed, ML_KEM_SEED_BYTES);
 	memcpy(buffer_for_sk + ML_KEM_SEED_BYTES, ctx->ml_kem_pool->decrypt_ctx->ctx->z, ML_KEM_SEED_BYTES);

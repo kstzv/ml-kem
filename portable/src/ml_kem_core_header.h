@@ -28,11 +28,6 @@
 
 #include "ml_kem_linux_kernel_port.h"
 
-// #define sha3_256 ml_kem_sha3_256
-// #define sha3_512 ml_kem_sha3_512
-// #define shake128 ml_kem_shake128
-// #define shake256 ml_kem_shake256
-
 #elif defined(FREERTOS)
 
 #include "ml_kem_freertos_port.h"
