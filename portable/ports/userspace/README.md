@@ -14,6 +14,6 @@ make
 
 The test checks all **9 API functions** for ML-KEM-512/768/1024: context creation and destruction, key export/import, encapsulation (with and without a pool), decapsulation, and shared secret matching.
 
-Success: `[PASS] All 9 API functions`. Failure: `[FAIL]` and a non-zero exit code.
+Success: `[PASS] All 11 API functions`. Failure: `[FAIL]` and a non-zero exit code.
 
 This is only a quick functional test, not a KAT, dudect, or stress test.

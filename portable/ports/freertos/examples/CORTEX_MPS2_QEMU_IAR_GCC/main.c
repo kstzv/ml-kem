@@ -213,6 +213,8 @@ static void ml_kem_test_task(void *argument)
             uint8_t *pk = NULL;
             uint8_t *ct = NULL;
             struct ml_kem_general_keys_decaps_ctx *decaps_ctx = NULL;
+            uint8_t seeds[ML_KEM_SEED_BYTES * 2] = { 0 };
+            uint8_t seeds_imported[ML_KEM_SEED_BYTES * 2] = { 0 };
             uint8_t ss_encaps[ML_KEM_SEED_BYTES] = { 0 };
             uint8_t ss_decaps[ML_KEM_SEED_BYTES] = { 0 };
             const char *failed_step = NULL;
@@ -253,6 +255,43 @@ static void ml_kem_test_task(void *argument)
                     failed_step = "shared secrets differ";
                     break;
                 }
+
+                // Export private key seeds (d || z).
+                ret = ml_kem_get_seeds_sk(decaps_ctx, seeds, sizeof(seeds));
+                if (ret != (int)sizeof(seeds)) { failed_step = "ml_kem_get_seeds_sk"; break; }
+                ret = 0;
+
+                // Release the original context before importing to limit heap usage.
+                ml_kem_destroy_core(decaps_ctx);
+                decaps_ctx = NULL;
+
+                decaps_ctx = ml_kem_create_object_from_imported_seeds(
+                    seeds, sizeof(seeds), level, number_decaps_slots);
+                if (decaps_ctx == NULL) { failed_step = "ml_kem_create_object_from_imported_seeds"; break; }
+
+                // Verify that both seeds are preserved in the imported context.
+                ret = ml_kem_get_seeds_sk(decaps_ctx, seeds_imported, sizeof(seeds_imported));
+                if (ret != (int)sizeof(seeds_imported)) { failed_step = "ml_kem_get_seeds_sk (imported context)"; break; }
+                ret = 0;
+
+                if (memcmp(seeds, seeds_imported, sizeof(seeds)) != 0)
+                {
+                    failed_step = "imported seeds differ";
+                    break;
+                }
+
+                // Decapsulate the original ciphertext using the imported context.
+                ml_kem_memzero(ss_decaps, sizeof(ss_decaps));
+                ret = ml_kem_decaps_core(decaps_ctx,
+                                          ct, size_ct,
+                                          ss_decaps, sizeof(ss_decaps));
+                if (ret != 0) { failed_step = "ml_kem_decaps_core (imported seeds)"; break; }
+
+                if (memcmp(ss_encaps, ss_decaps, ML_KEM_SEED_BYTES) != 0)
+                {
+                    failed_step = "imported seeds shared secrets differ";
+                    break;
+                }
             }
             while (0);
 
@@ -271,6 +310,8 @@ static void ml_kem_test_task(void *argument)
             }
 
             // Clean up on every path (success and failure).
+            ml_kem_memzero(seeds, sizeof(seeds));
+            ml_kem_memzero(seeds_imported, sizeof(seeds_imported));
             ml_kem_memzero(ss_encaps, sizeof(ss_encaps));
             ml_kem_memzero(ss_decaps, sizeof(ss_decaps));
             ml_kem_destroy_core(decaps_ctx);  // Safe with NULL.
