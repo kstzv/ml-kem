@@ -230,6 +230,12 @@ int ml_kem_encaps_core(struct ml_kem_pool_encaps_ctx *ctx_pool, u8 *pk, size_t s
 	// Validate mandatory input and output pointers
 	if(!pk || !buffer_ct || !buffer_ss) { return err_encaps(-ML_KEM_EINVAL); }
 	
+	// Validate public key length
+	if(size_pk != RES_PUBL_PART_LVL_512 && size_pk != RES_PUBL_PART_LVL_768 && size_pk != RES_PUBL_PART_LVL_1024) { return err_encaps(-ML_KEM_EINVAL); }
+
+	// Validate public key coefficients
+	if(!ml_kem_validate_pk(pk, size_pk)) { return err_encaps(-ML_KEM_EINVAL); }
+	
 	// Prepare context and pool slot selection
 	enum ml_kem_k level;
 	struct ml_kem_encaps_ctx *ctx = NULL;

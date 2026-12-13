@@ -105,7 +105,7 @@ u8 do_one_computation(u8 *data)
     shake_ctx_init(&shake_ctx, data, INPUT_SIZE, shake_out, OUTPUT_SIZE);
 
     // Target function
-    shake256(&shake_ctx);
+    ml_kem_shake256(&shake_ctx);
 
     // Reduce output to one byte, preventing dead-code elimination
     u8 acc = 0;

@@ -98,7 +98,7 @@ u8 do_one_computation(u8 *data)
     sha3_ctx_init(&sha_ctx, data, INPUT_SIZE, sha3_out);
 
     // target function
-    sha3_256(&sha_ctx);
+    ml_kem_sha3_256(&sha_ctx);
 
     // Reduce output to one byte, preventing dead-code elimination.
     u8 acc = 0;
