@@ -46,7 +46,7 @@ Source file:
 ML-KEM-encapDecap-FIPS203/internalProjection.json
 ```
 
-Source retrieval date: October 30, 2026.
+Source retrieval date: December 13, 2026.
 
 The vectors belong to the ML-KEM encapsulation/decapsulation testing specification defined for FIPS 203.
 

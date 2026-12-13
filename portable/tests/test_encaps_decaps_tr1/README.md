@@ -17,7 +17,7 @@ All three parameter sets (ML-KEM-512, ML-KEM-768, and ML-KEM-1024) are covered:
 
 The original JSON test vectors were obtained from the official NIST Automated Cryptographic Validation Protocol (ACVP) Server repository:
 
-https://github.com/usnistgov/ACVP-Server/tree/master/gen-val/json-files/ML-KEM-encapDecap-FIPS203-tr1
+https://github.com/usnistgov/ACVP-Server/tree/master/gen-val/json-files/ML-KEM-encapDecap-FIPS203-tr1 (Received on December 13, 2026)
 
 The JSON files are stored in the `vectors/` directory.
 
