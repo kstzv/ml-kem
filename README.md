@@ -16,7 +16,7 @@ The cryptographic core is written in C11, without depending on an external crypt
 
 **The decapsulation pool is created automatically as part of the main key context.** No separate pool initialization is required.
 
-If you do not need parallel decapsulation, simply set the number of slots to **`1`** when calling `ml_kem_create_object()` or `ml_kem_create_object_from_imported_sk()`.
+If you do not need parallel decapsulation, simply set the number of slots to **`1`** when calling `ml_kem_create_object()`, `ml_kem_create_object_from_imported_seeds()` or `ml_kem_create_object_from_imported_sk()`.
 
 For example: `ml_kem_create_object(ML_KEM_768, 1, NULL)`.
 
@@ -77,7 +77,7 @@ The implementation is organized around **algorithm execution and memory lifetime
 
 ### Decapsulation and encapsulation pools
 
-**Decapsulation pool.** `ml_kem_create_object()` generates one key pair and prepares a reusable decapsulation pool for that key pair. `ml_kem_create_object_from_imported_sk()` constructs the same kind of object from serialized secret-key material. The persistent key context is shared by the pool's slots; each slot has its own decryption and re-encapsulation working contexts.
+**Decapsulation pool.** `ml_kem_create_object()` generates one key pair and prepares a reusable decapsulation pool for that key pair. `ml_kem_create_object_from_imported_sk()` constructs the same kind of object from serialized secret-key material. The function `ml_kem_create_object_from_imported_seeds()` creates an object from seeds d and z. The persistent key context is shared by the pool's slots; each slot has its own decryption and re-encapsulation working contexts.
 
 Decapsulation follows this sequence:
 
@@ -201,6 +201,16 @@ int ml_kem_get_sk(
     struct ml_kem_general_keys_decaps_ctx *ctx,
     u8 *buffer_for_sk,
     size_t size_buffer_for_sk);
+
+/* Import existing seeds d and z and create a decapsulation pool. */
+struct ml_kem_general_keys_decaps_ctx *ml_kem_create_object_from_imported_seeds(
+	u8 *seed, 
+	size_t size_seed, 
+	enum ml_kem_k level, 
+	size_t size_pool);
+
+/* The function of providing two private key seeds in the following sequence: d || z */
+int ml_kem_get_seeds_sk(struct ml_kem_general_keys_decaps_ctx *ctx, u8 *buffer_for_sk, size_t size_buffer_for_sk);
 ```
 
 ### API behavior and return values
@@ -214,10 +224,12 @@ int ml_kem_get_sk(
 | `ml_kem_encaps_pool_destroy()` | `void` | Releases the encapsulation pool's resources. |
 | `ml_kem_encaps_core()` | `0` | Uses the selected pool level, or a temporary context if the pool argument is `NULL`. |
 | `ml_kem_decaps_core()` | `0` | Produces a 32-byte secret for a correctly sized ciphertext, including the implicit-rejection path. |
-| `ml_kem_get_public_key()` | `0` | Copies the public key to a buffer of the exact required length. |
+| `ml_kem_get_public_key()` | Number of serialized bytes written | Copies the public key to a buffer at least as large as the required public-key size. |
 | `ml_kem_get_sk()` | Number of serialized bytes written | Requires a buffer at least as large as the selected secret-key size; this output is sensitive. |
+| `ml_kem_get_seeds_sk()` | Number of serialized bytes written | Requires a buffer of at least 64 bytes; this output data is confidential. |
+| `ml_kem_create_object_from_imported_seeds()` | Pointer to a seed-based key/decapsulation pool initialized | The security level must be specified. In the context of the two seeds, it fully reproduces the operational environment. |
 
-Except for `ml_kem_get_sk()`, integer-returning public operations use `0` for success and a negative error value for failure. For pooled encapsulation or decapsulation, `-EBUSY` indicates that no matching slot is currently free; the caller decides whether and when to retry. Creation errors are represented as `NULL` in the supplied userspace and FreeRTOS ports; the Linux-kernel port uses **error pointers (`ERR_PTR`)** for creation failures, which must be checked with the kernel's `IS_ERR()` convention.
+Integer-returning public operations return a negative error value on failure. On success, encapsulation and decapsulation return `0`, while key and seed export functions return the number of bytes written. For pooled encapsulation or decapsulation, `-EBUSY` indicates that no matching slot is currently free; the caller decides whether and when to retry. Creation errors are represented as `NULL` in the supplied userspace and FreeRTOS ports; the Linux-kernel port uses **error pointers (`ERR_PTR`)** for creation failures, which must be checked with the kernel's `IS_ERR()` convention.
 
 **Important:** An invalid-but-correctly-sized ciphertext is handled by ML-KEM's implicit rejection. A successful `ml_kem_decaps_core()` return value does **not** mean the ciphertext was authenticated or that it matched the re-encapsulated ciphertext.
 
@@ -240,7 +252,7 @@ Secret-key import does not generate a new key pair, and therefore has no entropy
 - Public keys, ciphertexts, and shared secrets use the sizes in the parameter table above. Encapsulation selects the parameter set from the provided buffer lengths.
 - Secret-key export uses the standard serialized format containing the secret-vector encoding, public key, stored public-key hash, and fallback value `z`.
 - Secret-key import selects a parameter set by secret-key length and checks that the stored public-key hash matches the embedded public key and that the embedded public-key coefficients use valid encodings. These checks should **not** be interpreted as exhaustive validation of every aspect of an imported secret key.
-- **External encapsulation keys require validation as specified in FIPS 203.** The current `ml_kem_encaps_core()` checks lengths for parameter selection but does not invoke the public-key coefficient validation routine used by secret-key import. Integrators must not assume that length checking alone validates an untrusted public key.
+- `ml_kem_encaps_core()` validates the serialized public-key length and checks the encoded public-key coefficients before encapsulation, as required by FIPS 203.
 - Buffer ownership remains with the caller. In particular, securely erase exported secret-key buffers and shared-secret buffers when they are no longer needed.
 
 ## Platform integration
@@ -269,6 +281,8 @@ The Keccak state is represented as 25 `u64` lanes (200 bytes). Several allocatio
 **The selected allocator must provide memory aligned to at least 8 bytes**, and integrations must preserve the alignment of the Keccak-state subregions. Merely allocating enough bytes is not sufficient on a target whose allocator does not meet this requirement. Check the FreeRTOS heap configuration (`portBYTE_ALIGNMENT`) or any replacement allocator before integration.
 
 The implementation also depends on the behavior of the selected compiler and platform for cryptographic operations and secure erasure. The supplied volatile-byte wipe is a best-effort mechanism; platforms with an appropriate dedicated secure-zeroization primitive may replace it in their port.
+
+The current implementation supports little-endian architectures only. Big-endian architectures are not supported.
 
 ### Build-time definitions
 
